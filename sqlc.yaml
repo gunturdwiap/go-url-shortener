@@ -1,0 +1,15 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "db/query.sql"
+    schema: "db/migrations"
+    gen:
+      go:
+        package: "sqlc"
+        out: "db/sqlc"
+        sql_package: "pgx/v5"
+        overrides:
+        - column: "urls.created_at"
+          go_type: "time.Time"
+        - column: "urls.updated_at"
+          go_type: "time.Time"
