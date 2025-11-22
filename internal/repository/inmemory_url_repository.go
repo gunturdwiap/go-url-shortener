@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
-	"time" // Added for completeness in an update
+	"time"
 
 	"github.com/gunturdwiap/go-url-shortener/internal/model"
 )
@@ -30,6 +30,7 @@ func (r *InMemoryUrlRepository) Create(ctx context.Context, url *model.URL) (*mo
 
 	url.ID = r.currentID
 	r.currentID++
+	url.CreatedAt = time.Now()
 
 	r.urls[url.ShortCode] = url
 	return url, nil
@@ -43,21 +44,25 @@ func (r *InMemoryUrlRepository) FindByShortCode(ctx context.Context, shortCode s
 	return url, nil
 }
 
-func (r *InMemoryUrlRepository) FindAll(ctx context.Context) ([]model.URL, error) {
-	allUrls := make([]model.URL, 0, len(r.urls))
-	for _, urlPtr := range r.urls {
-		allUrls = append(allUrls, *urlPtr)
-	}
-	return allUrls, nil
-}
-
-func (r *InMemoryUrlRepository) Update(ctx context.Context, shortCode string, updated *model.URL) (*model.URL, error) {
+func (r *InMemoryUrlRepository) UpdateUrl(ctx context.Context, shortCode string, newURL string) (*model.URL, error) {
 	existingUrl, ok := r.urls[shortCode]
 	if !ok {
 		return nil, ErrUrlNotFound
 	}
 
-	existingUrl.Url = updated.Url
+	existingUrl.Url = newURL
+	existingUrl.UpdatedAt = time.Now()
+
+	return existingUrl, nil
+}
+
+func (r *InMemoryUrlRepository) IncrementAccessCount(ctx context.Context, shortCode string) (*model.URL, error) {
+	existingUrl, ok := r.urls[shortCode]
+	if !ok {
+		return nil, ErrUrlNotFound
+	}
+
+	existingUrl.AccessCount++
 	existingUrl.UpdatedAt = time.Now()
 
 	return existingUrl, nil
@@ -70,8 +75,4 @@ func (r *InMemoryUrlRepository) Delete(ctx context.Context, shortCode string) er
 
 	delete(r.urls, shortCode)
 	return nil
-}
-
-func (r *InMemoryUrlRepository) Count(ctx context.Context) int {
-	return len(r.urls)
 }

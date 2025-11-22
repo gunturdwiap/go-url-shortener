@@ -9,8 +9,7 @@ import (
 type UrlRepository interface {
 	Create(ctx context.Context, url *model.URL) (*model.URL, error)
 	FindByShortCode(ctx context.Context, shortCode string) (*model.URL, error)
-	FindAll(ctx context.Context) ([]model.URL, error)
-	Update(ctx context.Context, shortCode string, updated *model.URL) (*model.URL, error)
+	UpdateUrl(ctx context.Context, shortCode string, url string) (*model.URL, error)
+	IncrementAccessCount(ctx context.Context, shortCode string) (*model.URL, error)
 	Delete(ctx context.Context, shortCode string) error
-	Count(ctx context.Context) int
 }

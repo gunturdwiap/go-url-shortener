@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
-	"time"
 
 	"github.com/gunturdwiap/go-url-shortener/internal/model"
 	"github.com/gunturdwiap/go-url-shortener/internal/repository"
@@ -26,55 +25,27 @@ func (s *UrlService) CreateShortUrl(ctx context.Context, longUrl string) (*model
 		return nil, err
 	}
 
-	url, err := s.repo.Create(ctx, &model.URL{
+	return s.repo.Create(ctx, &model.URL{
 		Url:       longUrl,
 		ShortCode: shortCode,
-		CreatedAt: time.Now(),
 	})
-
-	return url, err
 }
 
 func (s *UrlService) GetUrl(ctx context.Context, shortCode string) (*model.URL, error) {
-	url, err := s.repo.FindByShortCode(ctx, shortCode)
-
-	return url, err
+	return s.repo.FindByShortCode(ctx, shortCode)
 }
 
 func (s *UrlService) UpdateUrl(ctx context.Context, shortCode string, longUrl string) (*model.URL, error) {
-	url, err := s.GetUrl(ctx, shortCode)
-	if err != nil {
-		return nil, err
-	}
+	return s.repo.UpdateUrl(ctx, shortCode, longUrl)
 
-	url.Url = longUrl
-	url.UpdatedAt = time.Now()
-
-	_, err = s.repo.Update(ctx, shortCode, url)
-
-	return url, err
 }
 
 func (s *UrlService) DeleteUrl(ctx context.Context, shortCode string) error {
-	err := s.repo.Delete(ctx, shortCode)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return s.repo.Delete(ctx, shortCode)
 }
 
 func (s *UrlService) GetUrlAndIncrementAccessCount(ctx context.Context, shortCode string) (*model.URL, error) {
-	url, err := s.GetUrl(ctx, shortCode)
-	if err != nil {
-		return nil, err
-	}
-
-	url.AccessCount++
-
-	_, err = s.repo.Update(ctx, shortCode, url)
-
-	return url, err
+	return s.repo.IncrementAccessCount(ctx, shortCode)
 }
 
 const base62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"

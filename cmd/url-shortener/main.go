@@ -1,29 +1,45 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"net/http"
+	"os"
 
-	"github.com/gunturdwiap/go-url-shortener/internal/handler"
-	"github.com/gunturdwiap/go-url-shortener/internal/repository"
-	"github.com/gunturdwiap/go-url-shortener/internal/service"
+	"github.com/gunturdwiap/go-url-shortener/internal/config"
+	app "github.com/gunturdwiap/go-url-shortener/internal/http"
+	"github.com/jackc/pgx/v5"
 )
 
 func main() {
-	urlRepo := repository.NewInMemoryUrlRepository()
-	urlService := service.NewUrlService(urlRepo)
-	urlHandler := handler.NewUrlHandler(urlService)
+	ctx := context.Background()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /shorten", urlHandler.ShortenHandler)
-	mux.HandleFunc("GET /shorten/{shortCode}", urlHandler.GetUrlHandler)
-	mux.HandleFunc("PUT /shorten/{shortCode}", urlHandler.UpdateUrlHandler)
-	mux.HandleFunc("DELETE /shorten/{shortCode}", urlHandler.DeleteUrlHandler)
-	mux.HandleFunc("GET /shorten/{shortCode}/stats", urlHandler.GetUrlStatisticsHandler)
-	mux.HandleFunc("GET /{shortCode}", urlHandler.RedirectUrllHandler)
-
-	server := http.Server{
-		Addr:    ":8080",
-		Handler: mux,
+	if err := run(ctx); err != nil {
+		fmt.Fprintf(os.Stderr, "%s\n", err)
+		os.Exit(1)
 	}
-	server.ListenAndServe()
+}
+
+func run(ctx context.Context) error {
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		return err
+	}
+
+	conn, err := pgx.Connect(ctx, cfg.DatabaseUrl)
+	if err != nil {
+		return fmt.Errorf("error connecting to database: %w", err)
+	}
+	defer conn.Close(ctx)
+
+	router := app.NewRouter(conn)
+
+	addr := ":" + cfg.Port
+	fmt.Println("Listening on", addr)
+
+	if err := http.ListenAndServe(addr, router); err != nil {
+		return fmt.Errorf("server error: %w", err)
+	}
+
+	return nil
 }
