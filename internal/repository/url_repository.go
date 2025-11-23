@@ -2,9 +2,13 @@ package repository
 
 import (
 	"context"
+	"errors"
 
 	"github.com/gunturdwiap/go-url-shortener/internal/model"
 )
+
+var ErrUrlNotFound = errors.New("url not found")
+var ErrUrlAlreadyExists = errors.New("url with this short code already exists")
 
 type UrlRepository interface {
 	Create(ctx context.Context, url *model.URL) (*model.URL, error)

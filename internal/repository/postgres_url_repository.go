@@ -23,7 +23,7 @@ func (r *PostgresUrlRepository) Create(ctx context.Context, url *model.URL) (*mo
 		Url:       url.Url,
 		ShortCode: url.ShortCode,
 	})
-	
+
 	if err != nil {
 		return nil, err
 	}
@@ -45,8 +45,6 @@ func (r *PostgresUrlRepository) FindByShortCode(ctx context.Context, shortCode s
 	return &url, nil
 }
 
-// UpdateUrl implements the general update but only sets the URL field.
-// This matches your current repository method signature.
 func (r *PostgresUrlRepository) UpdateUrl(ctx context.Context, shortCode string, newURL string) (*model.URL, error) {
 	dbUrl, err := r.db.UpdateUrlGeneral(ctx, sqlc.UpdateUrlGeneralParams{
 		ShortCode: shortCode,

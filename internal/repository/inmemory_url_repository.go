@@ -2,14 +2,10 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/gunturdwiap/go-url-shortener/internal/model"
 )
-
-var ErrUrlNotFound = errors.New("url not found")
-var ErrUrlAlreadyExists = errors.New("url with this short code already exists")
 
 type InMemoryUrlRepository struct {
 	urls      map[string]*model.URL
