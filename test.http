@@ -1,5 +1,3 @@
-### URL Shortener API - REST Client File (.http or .rest)
-
 @baseUrl = http://localhost:8080
 
 ### 1. Create Short URL (POST /shorten)

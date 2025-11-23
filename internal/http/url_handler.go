@@ -1,14 +1,29 @@
-package handler
+package http
 
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
+	"github.com/gunturdwiap/go-url-shortener/internal/model"
 	"github.com/gunturdwiap/go-url-shortener/internal/service"
 )
 
 type ShortenUrlRequest struct {
 	Url string `json:"url"`
+}
+
+type UrlResponse struct {
+	ID        int       `json:"id"`
+	Url       string    `json:"url"`
+	ShortCode string    `json:"shortCode"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+type UrlStatsResponse struct {
+	UrlResponse
+	AccessCount int `json:"accessCount"`
 }
 
 type UrlHandler struct {
@@ -20,19 +35,19 @@ func NewUrlHandler(service *service.UrlService) *UrlHandler {
 }
 
 func (h *UrlHandler) ShortenHandler(w http.ResponseWriter, r *http.Request) {
-	var shortenRequest ShortenUrlRequest
-	if err := json.NewDecoder(r.Body).Decode(&shortenRequest); err != nil {
+	var req ShortenUrlRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		errorResponse(w, "Bad request", http.StatusBadRequest)
 		return
 	}
 
-	url, err := h.service.CreateShortUrl(r.Context(), shortenRequest.Url)
+	url, err := h.service.CreateShortUrl(r.Context(), req.Url)
 	if err != nil {
 		errorResponse(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	response(w, url, http.StatusOK)
+	response(w, toUrlResponse(url), http.StatusCreated)
 }
 
 func (h *UrlHandler) GetUrlHandler(w http.ResponseWriter, r *http.Request) {
@@ -48,25 +63,29 @@ func (h *UrlHandler) GetUrlHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response(w, url, http.StatusOK)
+	response(w, toUrlResponse(url), http.StatusOK)
 }
 
 func (h *UrlHandler) UpdateUrlHandler(w http.ResponseWriter, r *http.Request) {
 	shortCode := r.PathValue("shortCode")
-	var shortenRequest ShortenUrlRequest
-	err := json.NewDecoder(r.Body).Decode(&shortenRequest)
-	if shortCode == "" || err != nil {
+	if shortCode == "" {
 		errorResponse(w, "Bad request", http.StatusBadRequest)
 		return
 	}
 
-	url, err := h.service.UpdateUrl(r.Context(), shortCode, shortenRequest.Url)
+	var req ShortenUrlRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		errorResponse(w, "Bad request", http.StatusBadRequest)
+		return
+	}
+
+	url, err := h.service.UpdateUrl(r.Context(), shortCode, req.Url)
 	if err != nil {
 		errorResponse(w, "Url not found", http.StatusNotFound)
 		return
 	}
 
-	response(w, url, http.StatusOK)
+	response(w, toUrlResponse(url), http.StatusOK)
 }
 
 func (h *UrlHandler) DeleteUrlHandler(w http.ResponseWriter, r *http.Request) {
@@ -76,13 +95,12 @@ func (h *UrlHandler) DeleteUrlHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := h.service.DeleteUrl(r.Context(), shortCode)
-	if err != nil {
+	if err := h.service.DeleteUrl(r.Context(), shortCode); err != nil {
 		errorResponse(w, "Url not found", http.StatusNotFound)
 		return
 	}
 
-	response(w, nil, http.StatusOK)
+	response(w, nil, http.StatusNoContent)
 }
 
 func (h *UrlHandler) GetUrlStatisticsHandler(w http.ResponseWriter, r *http.Request) {
@@ -98,10 +116,13 @@ func (h *UrlHandler) GetUrlStatisticsHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	response(w, url, http.StatusOK)
+	response(w, UrlStatsResponse{
+		UrlResponse: toUrlResponse(url),
+		AccessCount: url.AccessCount,
+	}, http.StatusOK)
 }
 
-func (h *UrlHandler) RedirectUrllHandler(w http.ResponseWriter, r *http.Request) {
+func (h *UrlHandler) RedirectUrlHandler(w http.ResponseWriter, r *http.Request) {
 	shortCode := r.PathValue("shortCode")
 	if shortCode == "" {
 		errorResponse(w, "Bad request", http.StatusBadRequest)
@@ -114,11 +135,11 @@ func (h *UrlHandler) RedirectUrllHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	w.WriteHeader(http.StatusPermanentRedirect)
-	http.Redirect(w, r, url.Url, http.StatusPermanentRedirect)
+	http.Redirect(w, r, url.Url, http.StatusFound)
 }
 
 func errorResponse(w http.ResponseWriter, message string, code int) {
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(map[string]string{
 		"error": message,
@@ -126,6 +147,22 @@ func errorResponse(w http.ResponseWriter, message string, code int) {
 }
 
 func response(w http.ResponseWriter, body any, code int) {
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
+
+	if body == nil {
+		return
+	}
+
 	json.NewEncoder(w).Encode(body)
+}
+
+func toUrlResponse(u *model.URL) UrlResponse {
+	return UrlResponse{
+		ID:        u.ID,
+		Url:       u.Url,
+		ShortCode: u.ShortCode,
+		CreatedAt: u.CreatedAt,
+		UpdatedAt: u.UpdatedAt,
+	}
 }
