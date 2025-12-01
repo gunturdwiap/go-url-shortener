@@ -6,8 +6,11 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/gunturdwiap/go-url-shortener/db/sqlc"
 	"github.com/gunturdwiap/go-url-shortener/internal/config"
 	app "github.com/gunturdwiap/go-url-shortener/internal/http"
+	"github.com/gunturdwiap/go-url-shortener/internal/repository"
+	"github.com/gunturdwiap/go-url-shortener/internal/service"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -32,7 +35,11 @@ func run(ctx context.Context) error {
 	}
 	defer conn.Close(ctx)
 
-	router := app.NewRouter(conn)
+	queries := sqlc.New(conn)
+	urlRepo := repository.NewPostgresUrlRepository(queries)
+	urlService := service.NewUrlService(urlRepo)
+	urlHandler := app.NewUrlHandler(urlService)
+	router := app.NewRouter(urlHandler)
 
 	addr := ":" + cfg.Port
 	fmt.Println("Listening on", addr)

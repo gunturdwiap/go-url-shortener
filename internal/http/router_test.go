@@ -9,27 +9,10 @@ import (
 	"testing"
 	"time"
 
-	apphttp "github.com/gunturdwiap/go-url-shortener/internal/http"
+	app "github.com/gunturdwiap/go-url-shortener/internal/http"
 	"github.com/gunturdwiap/go-url-shortener/internal/repository"
 	"github.com/gunturdwiap/go-url-shortener/internal/service"
 )
-
-type ShortenRequest struct {
-	Url string `json:"url"`
-}
-
-type ShortenResponse struct {
-	ID        int    `json:"id"`
-	Url       string `json:"url"`
-	ShortCode string `json:"shortCode"`
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
-}
-
-type StatsResponse struct {
-	ShortenResponse
-	AccessCount int `json:"accessCount"`
-}
 
 func executeRequest(router *http.ServeMux, req *http.Request) *httptest.ResponseRecorder {
 	rr := httptest.NewRecorder()
@@ -43,10 +26,10 @@ func TestEndToEndUrlShortener(t *testing.T) {
 	originalUrl := "https://www.google.com/search?q=go+lang+e2e+test"
 	updatedUrl := "https://www.google.com/maps/place/Goa"
 	var shortCode string
-	var initialResponse ShortenResponse
+	var initialResponse app.UrlResponse
 
 	t.Run("Create Short Url", func(t *testing.T) {
-		reqBody := ShortenRequest{Url: originalUrl}
+		reqBody := app.ShortenUrlRequest{Url: originalUrl}
 		body, _ := json.Marshal(reqBody)
 		req, _ := http.NewRequest(http.MethodPost, "/shorten", bytes.NewBuffer(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -87,7 +70,7 @@ func TestEndToEndUrlShortener(t *testing.T) {
 			t.Fatalf("handler returned wrong status code for GET: got %v, want %v. Response body: %s", status, http.StatusOK, rr.Body.String())
 		}
 
-		var retrieved ShortenResponse
+		var retrieved app.UrlResponse
 		if err := json.NewDecoder(rr.Body).Decode(&retrieved); err != nil {
 			t.Fatalf("failed to decode response body: %v", err)
 		}
@@ -120,7 +103,7 @@ func TestEndToEndUrlShortener(t *testing.T) {
 		// Wait a second to ensure updatedAt time is strictly later
 		time.Sleep(1 * time.Second)
 
-		reqBody := ShortenRequest{Url: updatedUrl}
+		reqBody := app.ShortenUrlRequest{Url: updatedUrl}
 		body, _ := json.Marshal(reqBody)
 		url := fmt.Sprintf("/shorten/%s", shortCode)
 
@@ -133,7 +116,7 @@ func TestEndToEndUrlShortener(t *testing.T) {
 			t.Fatalf("handler returned wrong status code for PUT: got %v, want %v. Response body: %s", status, http.StatusOK, rr.Body.String())
 		}
 
-		var updated ShortenResponse
+		var updated app.UrlResponse
 		if err := json.NewDecoder(rr.Body).Decode(&updated); err != nil {
 			t.Fatalf("failed to decode response body: %v", err)
 		}
@@ -142,9 +125,7 @@ func TestEndToEndUrlShortener(t *testing.T) {
 			t.Errorf("expected Url to be updated to %s, got %s", updatedUrl, updated.Url)
 		}
 
-		createdTime, _ := time.Parse(time.RFC3339, initialResponse.CreatedAt)
-		updatedTime, _ := time.Parse(time.RFC3339, updated.UpdatedAt)
-		if !updatedTime.After(createdTime) {
+		if !updated.UpdatedAt.After(initialResponse.CreatedAt) {
 			t.Errorf("expected updatedAt (%s) to be after createdAt (%s)", updated.UpdatedAt, initialResponse.CreatedAt)
 		}
 	})
@@ -159,7 +140,7 @@ func TestEndToEndUrlShortener(t *testing.T) {
 			t.Fatalf("handler returned wrong status code for GET /stats: got %v, want %v. Response body: %s", status, http.StatusOK, rr.Body.String())
 		}
 
-		var stats StatsResponse
+		var stats app.UrlStatsResponse
 		if err := json.NewDecoder(rr.Body).Decode(&stats); err != nil {
 			t.Fatalf("failed to decode stats response body: %v", err)
 		}
@@ -204,7 +185,7 @@ func TestEndToEndUrlShortener(t *testing.T) {
 func NewTestRouter() *http.ServeMux {
 	urlRepo := repository.NewInMemoryUrlRepository()
 	urlService := service.NewUrlService(urlRepo)
-	urlHandler := apphttp.NewUrlHandler(urlService)
+	urlHandler := app.NewUrlHandler(urlService)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /shorten", urlHandler.ShortenHandler)

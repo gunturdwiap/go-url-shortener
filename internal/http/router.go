@@ -2,26 +2,16 @@ package http
 
 import (
 	"net/http"
-
-	"github.com/gunturdwiap/go-url-shortener/db/sqlc"
-	"github.com/gunturdwiap/go-url-shortener/internal/repository"
-	"github.com/gunturdwiap/go-url-shortener/internal/service"
-	"github.com/jackc/pgx/v5"
 )
 
-func NewRouter(conn *pgx.Conn) *http.ServeMux {
-	queries := sqlc.New(conn)
-	urlRepo := repository.NewPostgresUrlRepository(queries)
-	urlService := service.NewUrlService(urlRepo)
-	urlHandler := NewUrlHandler(urlService)
-
+func NewRouter(h *UrlHandler) *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /shorten", urlHandler.ShortenHandler)
-	mux.HandleFunc("GET /shorten/{shortCode}", urlHandler.GetUrlHandler)
-	mux.HandleFunc("PUT /shorten/{shortCode}", urlHandler.UpdateUrlHandler)
-	mux.HandleFunc("DELETE /shorten/{shortCode}", urlHandler.DeleteUrlHandler)
-	mux.HandleFunc("GET /shorten/{shortCode}/stats", urlHandler.GetUrlStatisticsHandler)
-	mux.HandleFunc("GET /{shortCode}", urlHandler.RedirectUrlHandler)
+	mux.HandleFunc("POST /shorten", h.ShortenHandler)
+	mux.HandleFunc("GET /shorten/{shortCode}", h.GetUrlHandler)
+	mux.HandleFunc("PUT /shorten/{shortCode}", h.UpdateUrlHandler)
+	mux.HandleFunc("DELETE /shorten/{shortCode}", h.DeleteUrlHandler)
+	mux.HandleFunc("GET /shorten/{shortCode}/stats", h.GetUrlStatisticsHandler)
+	mux.HandleFunc("GET /{shortCode}", h.RedirectUrlHandler)
 
 	return mux
 }
